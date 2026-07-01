@@ -5,16 +5,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>VISUALIZER V17.6.2 - by Adelando</title>
     <style>
-        :root { --panel-bg: rgba(10, 10, 15, 0.98); --accent: #00fbff; --mic-accent: #00ff88; --border: rgba(255,255,255,0.1); }
+        :root { --panel-bg: rgba(10, 10, 15, 0.98); --accent: #00fbff; --mic-accent: #00ff88; --border: rgba(255,255,255,0.1); --panel-width: min(360px, 90vw); }
         body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; font-family: 'Segoe UI', system-ui, sans-serif; color: white; }
         canvas { display: block; }
         #toggle-btn { position: absolute; top: 20px; left: 20px; background: var(--panel-bg); border: 1px solid var(--border); color: white; width: 45px; height: 45px; border-radius: 50%; cursor: pointer; font-size: 20px; z-index: 100; display: flex; align-items: center; justify-content: center; transition: all 0.4s; box-shadow: 0 4px 15px rgba(0,0,0,0.4); opacity: 0.3; }
         #toggle-btn:hover { opacity: 1; transform: scale(1.1); }
-        #toggle-btn.active { left: 335px; opacity: 1; } 
-        #ui-layer { position: absolute; top: 20px; left: 20px; background: var(--panel-bg); backdrop-filter: blur(25px); border: 1px solid var(--border); border-radius: 12px; width: 360px; z-index: 10; transition: transform 0.4s, opacity 0.3s; box-shadow: 0 15px 35px rgba(0,0,0,0.6); }
-        #ui-layer.hidden { transform: translateX(-400px); opacity: 0; pointer-events: none; }
+        #toggle-btn.active { left: calc(20px + var(--panel-width) - 45px); opacity: 1; }
+        #ui-layer { position: absolute; top: 20px; left: 20px; background: var(--panel-bg); backdrop-filter: blur(25px); border: 1px solid var(--border); border-radius: 12px; width: var(--panel-width); z-index: 10; transition: transform 0.4s, opacity 0.3s; box-shadow: 0 15px 35px rgba(0,0,0,0.6); }
+        #ui-layer.hidden { transform: translateX(-420px); opacity: 0; pointer-events: none; }
         .header { padding: 18px 18px 2px 18px; font-weight: 800; font-size: 0.85rem; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent); }
         .tagline { padding: 0 18px 10px 18px; font-size: 0.65rem; opacity: 0.6; font-style: italic; line-height: 1.3; }
+        .status-row { display: flex; align-items: center; gap: 6px; padding: 0 18px 10px 18px; font-size: 0.6rem; text-transform: uppercase; letter-spacing: 1px; opacity: 0.8; }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: #666; flex-shrink: 0; transition: background 0.3s; }
+        .status-dot.live-mic { background: var(--mic-accent); box-shadow: 0 0 6px var(--mic-accent); }
+        .status-dot.live-system { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+        .status-dot.error { background: #ff4444; }
+        #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(20px); background: #1a1a20; border: 1px solid var(--accent); color: white; padding: 10px 18px; border-radius: 8px; font-size: 0.75rem; z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.3s, transform 0.3s; max-width: 90vw; text-align: center; }
+        #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+        #toast.error { border-color: #ff4444; }
+        button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible, .hist-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         .controls { padding: 15px 20px 20px 20px; display: flex; flex-direction: column; gap: 16px; max-height: 75vh; overflow-y: auto; }
         .controls::-webkit-scrollbar { width: 5px; }
         .controls::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 10px; }
@@ -33,9 +42,13 @@
         .details-content b { color: var(--accent); }
         .info-text { font-size: 0.6rem; opacity: 0.6; margin-top: 8px; line-height: 1.2; }
         .history-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
-        .hist-slot { background: #1a1a20; border: 1px solid #333; padding: 8px 4px; text-align: center; border-radius: 6px; font-size: 0.6rem; cursor: pointer; transition: 0.2s; }
+        .hist-slot { background: #1a1a20; border: 1px solid #333; padding: 6px 4px; text-align: center; border-radius: 6px; font-size: 0.58rem; transition: 0.2s; display: flex; align-items: center; gap: 3px; }
         .hist-slot:hover { border-color: var(--accent); background: #252530; }
         .hist-slot.filled { border-color: var(--accent); color: var(--accent); box-shadow: inset 0 0 5px rgba(0,251,255,0.2); }
+        .hist-name { flex-grow: 1; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 2px; }
+        .hist-name-input { width: 100%; background: #000; color: var(--accent); border: 1px solid var(--accent); border-radius: 4px; font-size: 0.58rem; padding: 2px; }
+        .hist-btn { background: none !important; border: none !important; color: inherit; padding: 2px 3px !important; font-size: 0.65rem; cursor: pointer; flex-shrink: 0; opacity: 0.7; }
+        .hist-btn:hover { opacity: 1; }
         .gh-link { color: var(--accent); text-decoration: none; font-weight: bold; border-bottom: 1px solid var(--accent); }
         .shortcut-list { font-size: 0.55rem; color: #888; margin-top: 5px; display: grid; grid-template-columns: 1fr 1fr; }
     </style>
@@ -47,10 +60,11 @@
     <div id="ui-layer">
         <div class="header">V17.6.2</div>
         <div class="tagline">Created by: Adelando</div>
-        
+        <div class="status-row"><span id="status-dot" class="status-dot"></span><span id="status-text" role="status" aria-live="polite">Not Connected</span></div>
+
         <div class="controls">
             <div class="control-group">
-                <label>Shape Mode</label>
+                <label for="baseShape">Shape Mode</label>
                 <select id="baseShape">
                     <option value="moons" selected>🛰️ Orbiting Moons</option>
                     <option value="neural">🧠 Neural Web</option>
@@ -62,58 +76,66 @@
                     <option value="square">▪️Nested Squares</option>
                     <option value="horizontal">📊Mirror Bar</option>
                     <option value="waveform">🔉Waveform</option>
+                    <option value="burst">💥Beat Burst</option>
+                    <option value="radialbars">📡Radial Spectrum</option>
+                    <option value="xy">〰️Stereo XY</option>
                 </select>
             </div>
 
             <div class="control-group" id="text-input-container" style="display:none;">
-                <label>Visualizer Text</label>
+                <label for="customText">Visualizer Text</label>
                 <input type="text" id="customText" value="⊂(◉‿◉)つ">
             </div>
-            
+
             <div class="control-group">
-                <div class="label-row"><label>Gain / Sensitivity</label><span class="val" id="val-sensitivity">1.0</span></div>
+                <div class="label-row"><label for="sensitivity">Gain / Sensitivity</label><span class="val" id="val-sensitivity">1.0</span></div>
                 <input type="range" id="sensitivity" min="0.1" max="10.0" step="0.1" value="1.0">
             </div>
 
             <div class="control-group">
-                <div class="label-row"><label>Base Spacing</label><span class="val" id="val-barSpacing">10</span></div>
+                <div class="label-row"><label for="barSpacing">Base Spacing</label><span class="val" id="val-barSpacing">10</span></div>
                 <input type="range" id="barSpacing" min="1" max="100" step="1" value="10">
             </div>
 
             <div class="control-group">
-                <div class="label-row"><label>Line Thickness</label><span class="val" id="val-thickness">2.0</span></div>
+                <div class="label-row"><label for="thickness">Line Thickness</label><span class="val" id="val-thickness">2.0</span></div>
                 <input type="range" id="thickness" min="0.5" max="15.0" step="0.5" value="2.0">
             </div>
 
             <div class="control-group">
-                <div class="label-row"><label>Complexity</label><span class="val" id="val-slices">25</span></div>
+                <div class="label-row"><label for="slices">Complexity</label><span class="val" id="val-slices">25</span></div>
                 <input type="range" id="slices" min="2" max="100" value="25">
             </div>
 
             <div class="control-group">
-                <div class="label-row"><label>Rotation</label><span class="val" id="val-rotation">0.004</span></div>
+                <div class="label-row"><label for="rotation">Rotation</label><span class="val" id="val-rotation">0.004</span></div>
                 <input type="range" id="rotation" min="-0.05" max="0.05" step="0.001" value="0.004">
             </div>
 
             <div class="control-group">
-                <div class="label-row"><label>Master Zoom</label><span class="val" id="val-zoom">1.5</span></div>
+                <div class="label-row"><label for="zoom">Master Zoom</label><span class="val" id="val-zoom">1.5</span></div>
                 <input type="range" id="zoom" min="0.2" max="5.0" step="0.1" value="1.5">
             </div>
 
             <div class="control-group">
-                <div class="label-row"><label>Decay (Trails)</label><span class="val" id="val-decay">0.50</span></div>
+                <div class="label-row"><label for="decay">Decay (Trails)</label><span class="val" id="val-decay">0.50</span></div>
                 <input type="range" id="decay" min="0.01" max="1.0" step="0.01" value="0.50">
             </div>
 
             <div class="control-group">
-                <div class="label-row"><label>Mirror Flip (Invert)</label><input type="checkbox" id="mirrorFlip" style="width:18px;height:18px;accent-color:var(--accent);"></div>
+                <div class="label-row"><label for="smoothing">Analyser Smoothing</label><span class="val" id="val-smoothing">0.8</span></div>
+                <input type="range" id="smoothing" min="0" max="0.95" step="0.01" value="0.8">
+            </div>
+
+            <div class="control-group">
+                <div class="label-row"><label for="mirrorFlip">Mirror Flip (Invert)</label><input type="checkbox" id="mirrorFlip" style="width:18px;height:18px;accent-color:var(--accent);"></div>
             </div>
 
             <details>
                 <summary>🎨 COLOR & BACKGROUND</summary>
                 <div class="details-content">
                     <div class="control-group">
-                        <label>Color Mode</label>
+                        <label for="colorMode">Color Mode</label>
                         <select id="colorMode">
                             <option value="rainbow">Full Rainbow</option>
                             <option value="custom">Custom Palette</option>
@@ -124,11 +146,11 @@
                         </select>
                     </div>
                     <div class="control-group" style="margin-top:10px;">
-                        <div class="label-row"><label>Color Speed</label><span class="val" id="val-rainbowSpeed">1.0</span></div>
+                        <div class="label-row"><label for="rainbowSpeed">Color Speed</label><span class="val" id="val-rainbowSpeed">1.0</span></div>
                         <input type="range" id="rainbowSpeed" min="0" max="10" step="0.1" value="1.0">
                     </div>
                     <div id="custom-colors-container" class="control-group" style="display:none; margin-top:10px;">
-                        <label>Custom Palette Colors</label>
+                        <label for="color1">Custom Palette Colors</label>
                         <div style="display:flex; gap:10px;">
                             <input type="color" id="color1" value="#00fbff" style="width:50%;height:35px;background:none;border:none;cursor:pointer;">
                             <input type="color" id="color2" value="#ff00ff" style="width:50%;height:35px;background:none;border:none;cursor:pointer;">
@@ -136,11 +158,11 @@
                     </div>
                     <hr style="border:0; border-top:1px solid var(--border); margin:15px 0;">
                     <div class="control-group">
-                        <label>Background Color</label>
+                        <label for="bgColor">Background Color</label>
                         <input type="color" id="bgColor" value="#000000" style="width:100%;height:35px;background:none;border:none;cursor:pointer;">
                     </div>
                     <div class="control-group" style="margin-top:10px;">
-                        <div class="label-row"><label>Reactive Background</label><input type="checkbox" id="reactiveBG" style="width:18px;height:18px;accent-color:var(--accent);"></div>
+                        <div class="label-row"><label for="reactiveBG">Reactive Background</label><input type="checkbox" id="reactiveBG" style="width:18px;height:18px;accent-color:var(--accent);"></div>
                         <div class="info-text">Flashes the background color to the beat.</div>
                     </div>
                 </div>
@@ -157,7 +179,8 @@
                         2. Select <u>Tab</u> or <u>Entire Screen</u>.<br>
                         3. Ensure <b>"Also share tab audio"</b> toggle is **<b>ON</b>**.<br><br>
                         <b>Mobile/Other:</b><br>
-                        Use <b>Microphone Input</b> to react to ambient sound.
+                        Use <b>Microphone Input</b> to react to ambient sound.<br><br>
+                        <b>Stereo XY mode</b> needs a stereo source (system audio); mono mic input will render as a diagonal line.
                     </div>
                 </div>
             </details>
@@ -165,21 +188,12 @@
             <details>
                 <summary>💾 PRESETS & DATA</summary>
                 <div class="details-content">
-                    <div class="history-grid">
-                        <div id="slot-0" class="hist-slot" onclick="saveToHistory(0)">SAVE 1</div>
-                        <div id="slot-1" class="hist-slot" onclick="saveToHistory(1)">SAVE 2</div>
-                        <div id="slot-2" class="hist-slot" onclick="saveToHistory(2)">SAVE 3</div>
-                        <div id="slot-3" class="hist-slot" onclick="saveToHistory(3)">SAVE 4</div>
-                        <div id="slot-4" class="hist-slot" onclick="saveToHistory(4)">SAVE 5</div>
-                        <div id="slot-5" class="hist-slot" onclick="saveToHistory(5)">SAVE 6</div>
-                        <div id="slot-6" class="hist-slot" onclick="saveToHistory(6)">SAVE 7</div>
-                        <div id="slot-7" class="hist-slot" onclick="saveToHistory(7)">SAVE 8</div>
-                        <div id="slot-8" class="hist-slot" onclick="saveToHistory(8)">SAVE 9</div>
-                    </div>
-                    <div class="info-text"><b>Tip:</b> Press number keys <b>[1-9]</b> to load slots.</div>
+                    <div class="history-grid" id="history-grid"></div>
+                    <div class="info-text"><b>Tip:</b> Press number keys <b>[1-9]</b> to load slots. Click a slot to load, 💾 to save, ✕ to clear, double-click the name to rename.</div>
                     <textarea id="preset-data" style="width:100%; height:60px; font-size:0.65rem; margin-top:15px; color:#00fbff;" placeholder="Export/Import code..."></textarea>
                     <div style="display:flex; gap:5px; margin-top:5px;">
                         <button id="export-btn" style="flex:1;">EXPORT</button>
+                        <button id="copy-btn" style="flex:1;">COPY</button>
                         <button id="import-btn" style="flex:1;" class="primary-btn">IMPORT</button>
                     </div>
                     <div class="info-text"><b>Export:</b> Generates a code. <br><b>Import:</b> Replaces current settings.</div>
@@ -214,20 +228,42 @@
         </div>
     </div>
 
+    <div id="toast" role="status" aria-live="polite"></div>
+
     <canvas id="visualizer"></canvas>
 
     <script>
         const canvas = document.getElementById('visualizer'), ctx = canvas.getContext('2d'), ui = document.getElementById('ui-layer'), btn = document.getElementById('toggle-btn');
-        let audioCtx, analyser, dataArray, timeData, isStarted = false, currentStream, globalRotation = 0, autoHue = 0;
-        
+        let audioCtx, analyser, analyserL, analyserR, dataArray, timeData, timeDataL, timeDataR, isStarted = false, currentStream, globalRotation = 0, autoHue = 0;
+
         const DEFAULTS = {
-            sensitivity: 1.0, barSpacing: 10, thickness: 2.0, slices: 25, 
+            sensitivity: 1.0, barSpacing: 10, thickness: 2.0, slices: 25,
             rotation: 0.004, zoom: 1.5, decay: 0.50, mirrorFlip: false,
-            rainbowSpeed: 1.0, bgColor: '#000000', reactiveBG: false
+            rainbowSpeed: 1.0, bgColor: '#000000', reactiveBG: false, smoothing: 0.8
         };
 
         let settings = { ...DEFAULTS, baseShape: 'moons', colorMode: 'rainbow', color1: '#00fbff', color2: '#ff00ff', customText: '⊂(◉‿◉)つ' };
-        let stars = [], nodes = [], history = new Array(9).fill(null), activeKeys = {};
+        let stars = [], nodes = [], particles = [], history = new Array(9).fill(null), activeKeys = {};
+
+        // Adaptive beat/onset detector: bassEnergy is a smoothed continuous value,
+        // beatTriggered is true for exactly one frame per detected onset.
+        let bassHistory = [], bassEnergy = 0, beatTriggered = false;
+        function updateBeat(rawBass) {
+            bassHistory.push(rawBass);
+            if (bassHistory.length > 43) bassHistory.shift();
+            const mean = bassHistory.reduce((a,b) => a+b, 0) / bassHistory.length;
+            const variance = bassHistory.reduce((a,b) => a+(b-mean)**2, 0) / bassHistory.length;
+            const threshold = mean + Math.sqrt(variance) * 1.5;
+            beatTriggered = rawBass > threshold && rawBass > 0.15;
+            bassEnergy += (rawBass - bassEnergy) * 0.25;
+        }
+
+        // Perceptual frequency-bin mapping: biases toward the lower/energy-dense bins
+        // instead of a linear/modulo spread, so shapes track bass/mid content more musically.
+        function freqBin(t, dataLen) {
+            const p = Math.pow(Math.max(0, Math.min(1, t)), 2.5);
+            return Math.min(dataLen - 1, Math.floor(p * dataLen * 0.5));
+        }
 
         function initStars() {
             stars = [];
@@ -241,6 +277,24 @@
                 const count = parseInt(settings.slices);
                 for(let i=0; i<count; i++) nodes.push({ x: (Math.random()-0.5)*600, y: (Math.random()-0.5)*600, vx: (Math.random()-0.5)*0.4, vy: (Math.random()-0.5)*0.4 });
             }
+        }
+
+        function initParticles() { particles = []; }
+
+        function setStatus(state, text) {
+            const dot = document.getElementById('status-dot'), label = document.getElementById('status-text');
+            dot.className = 'status-dot' + (state ? ' ' + state : '');
+            label.innerText = text;
+        }
+
+        let toastTimer;
+        function showToast(msg, isError) {
+            const toast = document.getElementById('toast');
+            toast.innerText = msg;
+            toast.classList.toggle('error', !!isError);
+            toast.classList.add('show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.remove('show'), 3000);
         }
 
         function checkUIState() {
@@ -257,7 +311,7 @@
                 if(el) { el.type === 'checkbox' ? el.checked = settings[k] : el.value = settings[k]; }
                 if(document.getElementById(`val-${k}`)) document.getElementById(`val-${k}`).innerText = settings[k];
             });
-            initStars(); initNodes(); checkUIState();
+            initStars(); initNodes(); initParticles(); checkUIState();
         }
 
         // FIXED ENCODING FOR EXPORT/IMPORT
@@ -279,9 +333,21 @@
                 if(!boxValue) return;
                 const decoded = safeAtob(boxValue);
                 applySettings(JSON.parse(decoded));
+                showToast("Preset imported.");
             } catch(e) {
-                alert("Import failed: Ensure the code is a valid V17.6.2 preset.");
+                showToast("Import failed: invalid preset code.", true);
                 console.error(e);
+            }
+        });
+
+        document.getElementById('copy-btn').addEventListener('click', async () => {
+            const box = document.getElementById('preset-data');
+            if (!box.value) { showToast("Nothing to copy — export a preset first.", true); return; }
+            try {
+                await navigator.clipboard.writeText(box.value);
+                showToast("Copied to clipboard.");
+            } catch(e) {
+                showToast("Copy failed — select and copy manually.", true);
             }
         });
 
@@ -291,7 +357,7 @@
             if(e.key.toLowerCase() === 'f') { settings.mirrorFlip = !settings.mirrorFlip; applySettings(settings); }
             if(e.key.toLowerCase() === 'q') { applySettings(DEFAULTS); }
             const num = parseInt(e.key);
-            if (num >= 1 && num <= 9 && history[num-1]) applySettings(JSON.parse(history[num-1]));
+            if (num >= 1 && num <= 9 && history[num-1]) loadHistory(num-1);
             const isUp = e.key === 'ArrowUp' || e.key === 'ArrowRight', isDown = e.key === 'ArrowDown' || e.key === 'ArrowLeft';
             if(!isUp && !isDown) return;
             const stepMap = { g:'sensitivity', s:'barSpacing', t:'thickness', c:'slices', r:'rotation', z:'zoom', d:'decay' };
@@ -314,23 +380,41 @@
             el.oninput = (e) => {
                 settings[e.target.id] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
                 if(document.getElementById(`val-${e.target.id}`)) document.getElementById(`val-${e.target.id}`).innerText = settings[e.target.id];
-                if(['slices','baseShape'].includes(e.target.id)) { initStars(); initNodes(); }
+                if(e.target.id === 'smoothing' && analyser) analyser.smoothingTimeConstant = parseFloat(settings.smoothing);
+                if(['slices','baseShape'].includes(e.target.id)) { initStars(); initNodes(); initParticles(); }
                 checkUIState();
             };
         });
 
-        async function setup(s) {
+        async function setup(s, source) {
             if (currentStream) currentStream.getTracks().forEach(t => t.stop());
             currentStream = s; audioCtx = new (window.AudioContext || window.webkitAudioContext)();
             const src = audioCtx.createMediaStreamSource(s); analyser = audioCtx.createAnalyser();
-            analyser.fftSize = 2048; src.connect(analyser); 
+            analyser.fftSize = 2048; analyser.smoothingTimeConstant = parseFloat(settings.smoothing); src.connect(analyser);
             dataArray = new Uint8Array(analyser.frequencyBinCount);
             timeData = new Uint8Array(analyser.frequencyBinCount);
+
+            const splitter = audioCtx.createChannelSplitter(2);
+            src.connect(splitter);
+            analyserL = audioCtx.createAnalyser(); analyserR = audioCtx.createAnalyser();
+            analyserL.fftSize = analyserR.fftSize = 2048;
+            splitter.connect(analyserL, 0); splitter.connect(analyserR, 1);
+            timeDataL = new Uint8Array(analyserL.frequencyBinCount);
+            timeDataR = new Uint8Array(analyserR.frequencyBinCount);
+
             isStarted = true;
+            setStatus(source === 'mic' ? 'live-mic' : 'live-system', source === 'mic' ? 'Mic Live' : 'System Audio Live');
+            s.getTracks().forEach(t => t.onended = () => { isStarted = false; setStatus('', 'Not Connected'); });
         }
 
-        document.getElementById('capture-btn').onclick = async () => { try { setup(await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true })); } catch (e) {} };
-        document.getElementById('mic-btn').onclick = async () => { try { setup(await navigator.mediaDevices.getUserMedia({ audio: true })); } catch (e) {} };
+        document.getElementById('capture-btn').onclick = async () => {
+            try { await setup(await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }), 'system'); }
+            catch (e) { showToast("System audio capture cancelled or denied.", true); setStatus('error', 'Not Connected'); }
+        };
+        document.getElementById('mic-btn').onclick = async () => {
+            try { await setup(await navigator.mediaDevices.getUserMedia({ audio: true }), 'mic'); }
+            catch (e) { showToast("Microphone access cancelled or denied.", true); setStatus('error', 'Not Connected'); }
+        };
         document.getElementById('master-reset').onclick = () => { applySettings(DEFAULTS); };
 
         function hexToRgb(h) { const r = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(h); return r ? { r: parseInt(r[1], 16), g: parseInt(r[2], 16), b: parseInt(r[3], 16) } : {r:0,g:0,b:0}; }
@@ -352,31 +436,91 @@
             }
         }
 
+        function persistHistory() { localStorage.setItem('viz_history_v2', JSON.stringify(history)); }
+
         function saveToHistory(slot) {
-            history[slot] = JSON.stringify(settings);
-            document.getElementById(`slot-${slot}`).classList.add('filled');
-            localStorage.setItem('viz_history_v1762', JSON.stringify(history));
+            const name = history[slot]?.name || `Preset ${slot+1}`;
+            history[slot] = { name, data: JSON.stringify(settings) };
+            persistHistory(); renderHistoryGrid();
+            showToast(`Saved to "${name}".`);
         }
 
-        const savedHist = localStorage.getItem('viz_history_v1762');
-        if(savedHist) {
-            history = JSON.parse(savedHist);
-            history.forEach((h, i) => { if(h) document.getElementById(`slot-${i}`).classList.add('filled'); });
+        function loadHistory(slot) {
+            if (!history[slot]) return;
+            applySettings(JSON.parse(history[slot].data));
+            showToast(`Loaded "${history[slot].name}".`);
         }
+
+        function clearHistory(slot) {
+            history[slot] = null;
+            persistHistory(); renderHistoryGrid();
+        }
+
+        function renameHistory(slot, newName) {
+            if (!history[slot]) return;
+            history[slot].name = newName.trim() || `Preset ${slot+1}`;
+            persistHistory(); renderHistoryGrid();
+        }
+
+        function startRename(slot) {
+            const nameEl = document.getElementById(`slot-${slot}-name`);
+            const current = history[slot]?.name || `Preset ${slot+1}`;
+            const input = document.createElement('input');
+            input.type = 'text'; input.className = 'hist-name-input'; input.value = current;
+            const commit = () => renameHistory(slot, input.value);
+            input.addEventListener('blur', commit);
+            input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') input.blur(); });
+            nameEl.replaceWith(input);
+            input.focus(); input.select();
+        }
+
+        function renderHistoryGrid() {
+            const grid = document.getElementById('history-grid');
+            grid.innerHTML = '';
+            for (let i = 0; i < 9; i++) {
+                const filled = !!history[i];
+                const slot = document.createElement('div');
+                slot.id = `slot-${i}`;
+                slot.className = 'hist-slot' + (filled ? ' filled' : '');
+                slot.innerHTML = `
+                    <span id="slot-${i}-name" class="hist-name" tabindex="0" title="Click to load, double-click to rename"></span>
+                    <button class="hist-btn" title="Save current settings here">💾</button>
+                    <button class="hist-btn" title="Clear slot">✕</button>`;
+                const nameEl = slot.querySelector('.hist-name');
+                nameEl.textContent = filled ? history[i].name : `Slot ${i+1}`;
+                nameEl.onclick = () => loadHistory(i);
+                nameEl.ondblclick = () => startRename(i);
+                const [saveBtn, delBtn] = slot.querySelectorAll('.hist-btn');
+                saveBtn.onclick = () => saveToHistory(i);
+                delBtn.onclick = () => clearHistory(i);
+                grid.appendChild(slot);
+            }
+        }
+
+        const savedHist = localStorage.getItem('viz_history_v2');
+        if(savedHist) history = JSON.parse(savedHist);
+        renderHistoryGrid();
 
         window.onresize = () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }; window.onresize();
         btn.onclick = () => { ui.classList.toggle('hidden'); btn.classList.toggle('active'); };
-        initStars(); initNodes();
+        initStars(); initNodes(); initParticles();
 
         function draw() {
             requestAnimationFrame(draw);
-            if (!dataArray) { dataArray = new Uint8Array(1024); timeData = new Uint8Array(1024); }
+            if (!dataArray) { dataArray = new Uint8Array(1024); timeData = new Uint8Array(1024); timeDataL = new Uint8Array(1024); timeDataR = new Uint8Array(1024); }
             if (isStarted) { analyser.getByteFrequencyData(dataArray); analyser.getByteTimeDomainData(timeData); }
-            else { for(let i=0; i<dataArray.length; i++) { dataArray[i] = 40 + Math.sin(Date.now()*0.002 + i*0.02)*40; timeData[i] = 128 + Math.sin(i*0.05)*20; }}
+            else {
+                for(let i=0; i<dataArray.length; i++) {
+                    dataArray[i] = 40 + Math.sin(Date.now()*0.002 + i*0.02)*40; timeData[i] = 128 + Math.sin(i*0.05)*20;
+                    timeDataL[i] = 128 + Math.sin(Date.now()*0.0015 + i*0.05)*40; timeDataR[i] = 128 + Math.cos(Date.now()*0.0021 + i*0.05)*40;
+                }
+            }
 
-            const sensitivity = parseFloat(settings.sensitivity), avgFreq = (dataArray[0] + dataArray[1] + dataArray[2]) / 3 / 255 * sensitivity;
+            const sensitivity = parseFloat(settings.sensitivity), rawBass = (dataArray[0] + dataArray[1] + dataArray[2]) / 3 / 255 * sensitivity;
+            updateBeat(rawBass);
+            const bassEnergyFlash = settings.reactiveBG && beatTriggered ? Math.min(1, bassEnergy * 1.5) : bassEnergy;
             const rgb = hexToRgb(settings.bgColor);
-            ctx.fillStyle = settings.reactiveBG ? `rgba(${rgb.r*avgFreq}, ${rgb.g*avgFreq}, ${rgb.b*avgFreq}, ${settings.decay})` : `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${settings.decay})`;
+            ctx.fillStyle = settings.reactiveBG ? `rgba(${rgb.r*bassEnergyFlash}, ${rgb.g*bassEnergyFlash}, ${rgb.b*bassEnergyFlash}, ${settings.decay})` : `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${settings.decay})`;
             ctx.fillRect(0, 0, canvas.width, canvas.height);
 
             const cx = canvas.width/2, cy = canvas.height/2, complexity = parseInt(settings.slices), baseSpacing = parseFloat(settings.barSpacing), thickness = parseFloat(settings.thickness), flip = settings.mirrorFlip ? -1 : 1;
@@ -387,8 +531,8 @@
             ctx.translate(cx, cy); ctx.scale(settings.zoom, settings.zoom); 
             
             if (settings.baseShape === 'text') {
-                const wobble = Math.sin(Date.now() * 0.002) * (0.1 + avgFreq * 0.2);
-                const scale = 1 + (avgFreq * 0.5);
+                const wobble = Math.sin(Date.now() * 0.002) * (0.1 + bassEnergy * 0.2);
+                const scale = 1 + (bassEnergy * 0.5);
                 ctx.rotate(wobble); ctx.textAlign = "center"; ctx.textBaseline = "middle";
                 ctx.font = `bold ${thickness * 20}px 'Segoe UI'`;
                 const iterations = settings.mirrorFlip ? complexity : 1;
@@ -400,31 +544,50 @@
                 }
             } else if (settings.baseShape === 'neural') {
                 ctx.rotate(globalRotation);
-                const reach = baseSpacing * 15, beatThick = thickness * (1 + avgFreq * 3);
+                const reach = baseSpacing * 15, beatThick = thickness * (1 + bassEnergy * 3);
                 nodes.forEach((n, i) => {
-                    const fv = dataArray[i % 64] / 255 * sensitivity;
+                    const fv = dataArray[freqBin(i / nodes.length, dataArray.length)] / 255 * sensitivity;
                     n.x += n.vx * (1 + fv * 12); n.y += n.vy * (1 + fv * 12);
                     const b = baseSpacing * 25;
                     if (Math.abs(n.x) > b) n.vx *= -1; if (Math.abs(n.y) > b) n.vy *= -1;
-                    nodes.forEach((n2, j) => {
-                        if (i >= j) return;
-                        const d = Math.sqrt((n.x-n2.x)**2 + (n.y-n2.y)**2);
-                        if (d < reach) {
-                            ctx.beginPath(); ctx.strokeStyle = getColor(i, nodes.length, i/nodes.length);
-                            ctx.lineWidth = beatThick * (1 - d/reach); ctx.globalAlpha = 0.5 + (avgFreq*0.5);
-                            ctx.moveTo(n.x, n.y); ctx.lineTo(n2.x, n2.y); ctx.stroke();
-                        }
-                    });
+                });
+                // Spatial grid keyed by cell (cell size = reach) so the connection search only
+                // compares each node against nearby neighbors instead of every other node (O(n^2)).
+                const grid = new Map();
+                const cellOf = (v) => Math.floor(v / reach);
+                nodes.forEach((n, i) => {
+                    const key = `${cellOf(n.x)},${cellOf(n.y)}`;
+                    if (!grid.has(key)) grid.set(key, []);
+                    grid.get(key).push(i);
                 });
                 nodes.forEach((n, i) => {
-                    const fv = dataArray[i % 64] / 255 * sensitivity;
+                    const cx0 = cellOf(n.x), cy0 = cellOf(n.y);
+                    for (let gx = cx0-1; gx <= cx0+1; gx++) {
+                        for (let gy = cy0-1; gy <= cy0+1; gy++) {
+                            const candidates = grid.get(`${gx},${gy}`);
+                            if (!candidates) continue;
+                            candidates.forEach((j) => {
+                                if (i >= j) return;
+                                const n2 = nodes[j];
+                                const d = Math.sqrt((n.x-n2.x)**2 + (n.y-n2.y)**2);
+                                if (d < reach) {
+                                    ctx.beginPath(); ctx.strokeStyle = getColor(i, nodes.length, i/nodes.length);
+                                    ctx.lineWidth = beatThick * (1 - d/reach); ctx.globalAlpha = 0.5 + (bassEnergy*0.5);
+                                    ctx.moveTo(n.x, n.y); ctx.lineTo(n2.x, n2.y); ctx.stroke();
+                                }
+                            });
+                        }
+                    }
+                });
+                nodes.forEach((n, i) => {
+                    const fv = dataArray[freqBin(i / nodes.length, dataArray.length)] / 255 * sensitivity;
                     ctx.globalAlpha = 1.0; ctx.fillStyle = getColor(i, nodes.length, i/nodes.length);
                     ctx.beginPath(); ctx.arc(n.x, n.y, thickness * (1.2 + fv * 6), 0, Math.PI*2); ctx.fill();
                 });
             } else if (settings.baseShape === 'moons') {
                 stars.forEach((s, i) => {
                     s.orbit += parseFloat(settings.rotation) * flip;
-                    const d = (i / stars.length) * (cx * 0.8) * (baseSpacing/10), m = (dataArray[i % 128]/255) * 50 * sensitivity;
+                    const d = (i / stars.length) * (cx * 0.8) * (baseSpacing/10), m = (dataArray[freqBin(i / stars.length, dataArray.length)]/255) * 50 * sensitivity;
                     ctx.fillStyle = getColor(i, stars.length, i/stars.length);
                     ctx.beginPath(); ctx.arc(Math.cos(s.orbit)*(d+m), Math.sin(s.orbit)*(d+m), (thickness/2)+m/5, 0, Math.PI*2); ctx.fill();
                 });
@@ -443,8 +606,11 @@
                     ctx.save();
                     for (let s = 0; s < complexity; s++) {
                         ctx.rotate((Math.PI * 2) / complexity);
-                        ctx.beginPath(); ctx.moveTo(i * ((baseSpacing + thickness * 1.5) * 0.6), 0); 
+                        ctx.save();
+                        if (s % 2 === 1) ctx.scale(1, -1); // true mirror on alternate slices
+                        ctx.beginPath(); ctx.moveTo(i * ((baseSpacing + thickness * 1.5) * 0.6), 0);
                         ctx.lineTo(i * ((baseSpacing + thickness * 1.5) * 0.6), (dataArray[i]/2) * sensitivity * flip); ctx.stroke();
+                        ctx.restore();
                     }
                     ctx.restore();
                 }
@@ -456,10 +622,50 @@
                     ctx.beginPath(); ctx.moveTo(x, (-m/2)*flip); ctx.lineTo(x, (m/2)*flip); 
                     ctx.moveTo(-x, (-m/2)*flip); ctx.lineTo(-x, (m/2)*flip); ctx.stroke();
                 }
+            } else if (settings.baseShape === 'burst') {
+                if (beatTriggered) {
+                    const count = Math.min(complexity, 60);
+                    for (let i = 0; i < count; i++) {
+                        const angle = Math.random() * Math.PI * 2, speed = (2 + bassEnergy * 10 * sensitivity);
+                        particles.push({ x: 0, y: 0, vx: Math.cos(angle)*speed, vy: Math.sin(angle)*speed, life: 1 });
+                    }
+                    if (particles.length > 500) particles.splice(0, particles.length - 500);
+                }
+                particles.forEach((p, i) => {
+                    p.x += p.vx; p.y += p.vy; p.life -= 0.015;
+                    ctx.globalAlpha = Math.max(0, p.life);
+                    ctx.fillStyle = getColor(i, particles.length, i/Math.max(1,particles.length));
+                    ctx.beginPath(); ctx.arc(p.x, p.y, thickness * (0.5 + p.life), 0, Math.PI*2); ctx.fill();
+                });
+                ctx.globalAlpha = 1.0;
+                particles = particles.filter(p => p.life > 0);
+            } else if (settings.baseShape === 'radialbars') {
+                ctx.rotate(globalRotation);
+                for (let i = 0; i < complexity; i++) {
+                    const angle = (i / complexity) * Math.PI * 2;
+                    const mag = (dataArray[freqBin(i / complexity, dataArray.length)] / 255) * 200 * sensitivity;
+                    const rInner = baseSpacing * 5;
+                    ctx.strokeStyle = getColor(i, complexity, i/complexity); ctx.lineWidth = thickness;
+                    ctx.beginPath();
+                    ctx.moveTo(Math.cos(angle)*rInner, Math.sin(angle)*rInner);
+                    ctx.lineTo(Math.cos(angle)*(rInner+mag*flip), Math.sin(angle)*(rInner+mag*flip));
+                    ctx.stroke();
+                }
+            } else if (settings.baseShape === 'xy') {
+                if (analyserL && analyserR) { analyserL.getByteTimeDomainData(timeDataL); analyserR.getByteTimeDomainData(timeDataR); }
+                if (timeDataL && timeDataR) {
+                    ctx.beginPath(); ctx.lineWidth = thickness;
+                    const xyScale = cy * 0.8 * sensitivity;
+                    for (let i = 0; i < timeDataL.length; i++) {
+                        const x = ((timeDataL[i]-128)/128) * xyScale, y = ((timeDataR[i]-128)/128) * xyScale * flip;
+                        if (i===0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                    }
+                    ctx.strokeStyle = getColor(0, 100, 0.5); ctx.stroke();
+                }
             } else {
                 ctx.rotate(globalRotation);
                 for (let i = 0; i < complexity; i++) {
-                    const fIdx = Math.floor((i / complexity) * limit);
+                    const fIdx = freqBin(i / complexity, dataArray.length);
                     const size = Math.abs(i * (baseSpacing + thickness * 1.5) + (dataArray[fIdx]/2) * sensitivity * flip);
                     ctx.strokeStyle = getColor(i, complexity, i/complexity); ctx.lineWidth = thickness;
                     ctx.beginPath();
